@@ -50,7 +50,7 @@
 
 	switch(action)
 		if("PRG_txtrpeview")
-			show_browser(usr,"<HTML><HEAD><TITLE>[open_file]</TITLE></HEAD>[pencode2html(loaded_data)]</BODY></HTML>", "window=[open_file]")
+			show_static_document(usr, pencode2html(sanitize(loaded_data, null, FALSE, FALSE, FALSE)), "window=wordprocessor_\ref[src]")
 			return TRUE
 
 		if("PRG_taghelp")
@@ -180,10 +180,10 @@
 						)))
 				data["usbfiles"] = usbfiles
 	else if(open_file)
-		data["filedata"] = pencode2html(loaded_data)
+		data["filedata"] = pencode2html(sanitize(loaded_data, null, FALSE, FALSE, FALSE))
 		data["filename"] = is_edited ? "[open_file]*" : open_file
 	else
-		data["filedata"] = pencode2html(loaded_data)
+		data["filedata"] = pencode2html(sanitize(loaded_data, null, FALSE, FALSE, FALSE))
 		data["filename"] = "UNNAMED"
 
 	return data

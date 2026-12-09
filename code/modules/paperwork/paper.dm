@@ -121,10 +121,12 @@
  * text - The raw text to parse and store as HTML.
  * title - Optional title to rename the paper.
  */
-/obj/item/paper/proc/set_content(text, title)
+/obj/item/paper/proc/set_content(text, title, parse_pencode = TRUE)
 	if(title)
 		SetName(title)
-	info = parsepencode(text)
+	info = parse_pencode ? parsepencode(text) : text
+	if(!parse_pencode)
+		fields = min(count_fields_from_html(info), MAX_PAPER_FIELDS)
 	update_icon()
 	update_space(info)
 	updateinfolinks()
@@ -253,10 +255,9 @@
 		return
 
 	// Ported to browser datum for IE11 feature parity
-	var/paper_id = replacetext(name, " ", "_")
-	var/datum/browser/window = new(user, "paper_[paper_id]", nwidth = 600, nheight = 800, include_common = FALSE)
+	var/datum/browser/window = new(user, "paper_\ref[src]", nwidth = 600, nheight = 800, include_common = FALSE)
 	window.add_stylesheet("acs", 'html/acs.css')
-	window.add_head_content("<title>[name]</title><style>body { background-color: [color]; }</style>")
+	window.add_head_content("[STATIC_DOCUMENT_POLICY]<title>[html_encode(name)]</title><style>body { background-color: [sanitize_hexcolor(color, "#ffffff")]; }</style>")
 
 	// Send stamp image resources to client
 	if(stamps_images && ishuman(user))
@@ -474,7 +475,7 @@
 		using_font = handfont
 
 	if(findtext(t, "\[sign\]"))
-		t = replacetext(t, "\[sign\]", "<font face=\"[using_font]\"><i>[get_signature(P, user)]</i></font>")
+		t = replacetext(t, "\[sign\]", "<font face=\"[using_font]\"><i>[html_encode(get_signature(P, user))]</i></font>")
 
 	if(iscrayon) // Crayons can't use formatting codes
 		t = remove_crayon_codes(t)
