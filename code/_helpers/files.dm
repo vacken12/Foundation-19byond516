@@ -53,6 +53,9 @@
 			if("/")
 				path = root
 				continue
+		var/name = copytext(choice, 1, copytext(choice, -1) == "/" ? -1 : 0)
+		if(!length(name) || name == "." || name == ".." || findtext(name, "/") || findtext(name, "\\") || findtext(name, ":"))
+			return
 		path += choice
 
 		if(copytext(path,-1,0) != "/")		//didn't choose a directory, no need to iterate again

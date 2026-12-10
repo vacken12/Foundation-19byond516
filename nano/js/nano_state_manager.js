@@ -53,7 +53,7 @@ NanoStateManager = function ()
 		try
 		{
 			// parse the JSON string from the server into a JSON object
-			updateData = jQuery.parseJSON(jsonString);
+			updateData = JSON.parse(jsonString);
 		}
 		catch (error)
 		{
@@ -221,4 +221,8 @@ NanoStateManager = function ()
 		}
 	};
 } ();
- 
+
+// Entry point for BYOND output() messages to the browser control.
+function receiveUpdateData(jsonString) {
+	NanoStateManager.receiveUpdateData(jsonString);
+}

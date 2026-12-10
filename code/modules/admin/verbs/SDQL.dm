@@ -5,8 +5,8 @@
 
 /client/proc/SDQL_query(query_text as message)
 	set category = "Admin"
-	if(!check_rights(R_DEBUG))  //Shouldn't happen... but just to be safe.
-		log_and_message_staff(" - Non-admin attempted to execute a SDQL query!")
+	if(usr?.client != src || !check_rights(R_DEBUG, TRUE, src) || !check_rights(R_HOST, TRUE, src))
+		return
 
 	var/list/query_list = SDQL_tokenize(query_text)
 

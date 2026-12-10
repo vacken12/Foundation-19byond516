@@ -17,6 +17,8 @@
 	var/datum/tgui_window/window
 	/// Key that is used for remembering the window geometry.
 	var/window_key
+	/// Binds control events to this particular use of a pooled window.
+	var/action_token
 	/// The interface (template) to be used for this UI.
 	var/interface
 	/// Update the UI every MC tick.
@@ -88,6 +90,7 @@
 	if(!window)
 		return FALSE
 	opened_at = world.time
+	action_token = GenerateToken()
 	window.acquire_lock(src)
 	if(!window.is_ready())
 		window.initialize(
@@ -238,6 +241,7 @@
 		"refreshing" = refreshing,
 		"window" = list(
 			"key" = window_key,
+			"actionToken" = action_token,
 			"fancy" = user.client.get_preference_value(/datum/client_preference/fancy_tgui) == GLOB.PREF_YES,
 			"locked" = user.client.get_preference_value(/datum/client_preference/lock_tgui) == GLOB.PREF_YES,
 		),
@@ -309,14 +313,20 @@
  *
  * Callback for handling incoming tgui messages.
  */
-/datum/tgui/proc/on_message(type, list/payload, list/href_list)
+/datum/tgui/proc/on_message(type, payload, list/href_list)
 	// Pass act type messages to tgui_act
 	if(type && copytext(type, 1, 5) == "act/")
+		if(!initialized || closing || !action_token || href_list["ui_token"] != action_token)
+			return TRUE
+		if(!isnull(payload) && !islist(payload))
+			return TRUE
+		process_status()
+		if(status != UI_INTERACTIVE)
+			return TRUE
 		var/act_type = copytext(type, 5)
-		log_tgui(user, "Action: [act_type] [href_list["payload"]]",
+		log_tgui(user, "Action: [act_type]",
 			window = window,
 			src_object = src_object)
-		process_status()
 		if(src_object.tgui_act(act_type, payload, src, state))
 			SStgui.update_uis(src_object)
 		return FALSE
@@ -336,8 +346,21 @@
 			if(href_list["fatal"])
 				close(can_be_suspended = FALSE)
 		if("setSharedState")
+			if(!initialized || closing || !action_token || href_list["ui_token"] != action_token)
+				return
+			process_status()
 			if(status != UI_INTERACTIVE)
 				return
+			var/key = href_list["key"]
+			if(!istext(key) || !length(key) || length(key) > 128 || (key in list("__proto__", "constructor", "prototype")))
+				return
+			var/value = href_list["value"]
+			if(!istext(value) || length(value) > 4096)
+				return
+			if(length(value) && !rustg_json_is_valid(value))
+				return
 			LAZYINITLIST(src_object.tgui_shared_states)
-			src_object.tgui_shared_states[href_list["key"]] = href_list["value"]
+			if(!(key in src_object.tgui_shared_states) && length(src_object.tgui_shared_states) >= 128)
+				return
+			src_object.tgui_shared_states[key] = value
 			SStgui.update_uis(src_object)

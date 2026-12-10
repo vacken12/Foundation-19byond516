@@ -132,9 +132,9 @@ GLOBAL_VAR_INIT(world_topic_last, world.timeofday)
 #define THROTTLE_MAX_BURST (15 SECONDS)
 
 /world/Topic(T, addr, master, key)
+	if(!istext(T) || length(T) > 65536)
+		return
 	TGS_TOPIC
-
-	to_file(diary, "TOPIC: \"[T]\", from:[addr], master:[master], key:[key][log_end]")
 
 	if (GLOB.world_topic_last > world.timeofday)
 		GLOB.world_topic_throttle = list() //probably passed midnight
@@ -150,7 +150,7 @@ GLOBAL_VAR_INIT(world_topic_last, world.timeofday)
 	SET_THROTTLE(3 SECONDS, null)
 
 	/* Cross-Comms stuff */
-	if(findtext(T, "Comms_Console") && GLOB.cross_comms_allowed)
+	if(findtext(T, "Comms_Console") && GLOB.cross_comms_allowed && config.comms_key)
 		var/list/input = params2list(T)
 		// Reject comms messages from other servers that are not on our configured network,
 		// if this has been configured. (See CROSS_COMMS_NETWORK in comms.txt)
@@ -160,20 +160,24 @@ GLOBAL_VAR_INIT(world_topic_last, world.timeofday)
 		// Check comms key
 		if(config.comms_key != input["key"])
 			return
-		post_comm_message("Incoming message from [input["message_sender"]]", input["message"])
-		command_announcement.Announce(input["message"], "Incoming message from [input["message_sender"]]")
+		var/sender = html_encode(input["message_sender"])
+		var/message = html_encode(input["message"])
+		post_comm_message("Incoming message from [sender]", message)
+		command_announcement.Announce(message, "Incoming message from [sender]")
 		var/sender_ckey = input["message_sender_ckey"] ? input["message_sender_ckey"] : "Unknown"
 		log_and_message_admins("Comms_Console message received from [input["source"]]; Sender ckey: [sender_ckey].")
 
-	else if(findtext(T, "News_Report") && GLOB.cross_comms_allowed)
+	else if(findtext(T, "News_Report") && GLOB.cross_comms_allowed && config.comms_key)
 		var/list/input = params2list(T)
 		var/configured_network = config.cross_comms_network
 		if(configured_network && configured_network != input["network"])
 			return
 		if(config.comms_key != input["key"])
 			return
-		post_comm_message("Breaking Update From [input["message_sender"]]", input["message"])
-		command_announcement.Announce(input["message"], "Breaking Update From [input["message_sender"]]")
+		var/sender = html_encode(input["message_sender"])
+		var/message = html_encode(input["message"])
+		post_comm_message("Breaking Update From [sender]", message)
+		command_announcement.Announce(message, "Breaking Update From [sender]")
 
 	/* * * * * * * *
 	* Public Topic Calls
@@ -436,11 +440,17 @@ GLOBAL_VAR_INIT(world_topic_last, world.timeofday)
 		if(rank == "Unknown")
 			rank = "Staff"
 
-		var/message =	FONT_COLORED("red","[rank] PM from <b><a href='byond://?irc_msg=[input["sender"]]'>[input["sender"]]</a></b>: [input["msg"]]")
-		var/amessage =  FONT_COLORED("blue","[rank] PM from <a href='byond://?irc_msg=[input["sender"]]'>[input["sender"]]</a> to <b>[key_name(C)]</b> : [input["msg"]]")
+		var/sender = input["sender"]
+		if(!istext(sender) || !length(sender) || length(sender) > 80 || !istext(input["msg"]))
+			return "Invalid message"
+		var/reply_link = "<a href='byond://?irc_msg=[url_encode(sender)]'>[html_encode(sender)]</a>"
+		var/encoded_message = html_encode(input["msg"])
+		rank = html_encode(rank)
+		var/message = FONT_COLORED("red","[rank] PM from <b>[reply_link]</b>: [encoded_message]")
+		var/amessage = FONT_COLORED("blue","[rank] PM from [reply_link] to <b>[key_name(C)]</b>: [encoded_message]")
 
 		C.received_irc_pm = world.time
-		C.irc_admin = input["sender"]
+		C.irc_admin = sender
 
 		sound_to(C, 'sounds/effects/adminhelp.ogg')
 		to_chat(C, message)

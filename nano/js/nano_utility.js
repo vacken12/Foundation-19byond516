@@ -23,23 +23,30 @@ var NanoUtility = function ()
 					{
 						queryString += ';';
 					}
-					queryString += key + '=' + _urlParameters[key];
+					queryString += encodeURIComponent(key) + '=' + encodeURIComponent(_urlParameters[key]);
 				}
 			}
 
 			for (var key in parameters)
 			{
-				if (parameters.hasOwnProperty(key))
+				if (Object.prototype.hasOwnProperty.call(parameters, key) && !Object.prototype.hasOwnProperty.call(_urlParameters, key))
 				{
 					if (queryString !== '?')
 					{
 						queryString += ';';
 					}
-					queryString += key + '=' + parameters[key];
+					queryString += encodeURIComponent(key) + '=' + encodeURIComponent(parameters[key]);
 				}
 			}
 			return queryString;
-		}
+		},
+        isLocalHref: function (href) {
+            if (typeof href !== 'string') {
+                return false;
+            }
+            var base = NanoUtility.generateHref({});
+            return href === base || href.indexOf(base + ';') === 0;
+        }
     }
 } (); 
 

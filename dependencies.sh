@@ -4,11 +4,13 @@
 #Final authority on what's required to fully build the project
 
 # byond version
-export BYOND_MAJOR=515
-export BYOND_MINOR=1637
+export BYOND_MAJOR=516
+export BYOND_MINOR=1661
 
 #rust_g git tag
-export RUST_G_VERSION=3.5.1
+export RUST_G_VERSION=3.6.0
+export RUST_G_COMMIT=c2f762ec733566ea0d5aa93c97456f9f5e2238a4
+export RUST_G_LINUX_SHA256=3ff6743f2070a1148e64c61b9ec96d852e4b4d87044a80457a05b65e57238c76
 
 #node version
 export NODE_VERSION_LTS=22.11.0

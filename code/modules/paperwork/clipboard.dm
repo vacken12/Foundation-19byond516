@@ -158,8 +158,8 @@
 				if(!(istype(usr, /mob/living/carbon/human) || isghost(usr) || istype(usr, /mob/living/silicon)))
 					show_static_document(usr, "[stars(P.info)][P.stamps]", "window=paper_\ref[P]")
 				else
-					show_browser(usr, "<html><head><meta charset=\"UTF-8\"><title>[P.name]</title></head><body>[P.info][P.stamps]</body></html>", "window=[P.name]")
-					onclose(usr, "[P.name]")
+					show_static_document(usr, "[P.info][P.stamps]", "window=paper_\ref[P]")
+				onclose(usr, "paper_\ref[P]")
 
 		else if(href_list["look"])
 			var/obj/item/photo/P = locate(href_list["look"])

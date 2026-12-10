@@ -15,6 +15,8 @@ const WebSocket = require('ws');
 const logger = createLogger('link');
 
 const DEBUG = process.argv.includes('--debug');
+const HOST = '127.0.0.1';
+const MAX_MESSAGE_BYTES = 64 * 1024;
 
 export { loadSourceMaps };
 
@@ -31,13 +33,16 @@ class LinkServer {
   // WebSocket-based client link
   setupWebSocketLink() {
     const port = 3000;
-    this.wss = new WebSocket.Server({ port });
+    this.wss = new WebSocket.Server({ port, host: HOST, maxPayload: MAX_MESSAGE_BYTES });
     this.wss.on('connection', (ws) => {
       logger.log('client connected');
       ws.on('message', (json) => {
-        const msg = deserializeObject(json);
-        this.handleLinkMessage(ws, msg);
+        const msg = deserializeObject(json.toString());
+        if (msg) {
+          this.handleLinkMessage(ws, msg);
+        }
       });
+      ws.on('error', () => ws.terminate());
       ws.on('close', () => {
         logger.log('client disconnected');
       });
@@ -50,12 +55,24 @@ class LinkServer {
     const port = 3001;
     this.httpServer = http.createServer((req, res) => {
       if (req.method === 'POST') {
-        let body = '';
+        const body = [];
+        let length = 0;
         req.on('data', (chunk) => {
-          body += chunk.toString();
+          length += chunk.length;
+          if (length <= MAX_MESSAGE_BYTES) {
+            body.push(chunk);
+          }
         });
         req.on('end', () => {
-          const msg = deserializeObject(body);
+          if (length > MAX_MESSAGE_BYTES) {
+            res.writeHead(413).end();
+            return;
+          }
+          const msg = deserializeObject(Buffer.concat(body).toString());
+          if (!msg) {
+            res.writeHead(400).end();
+            return;
+          }
           this.handleLinkMessage(null, msg);
           res.end();
         });
@@ -64,13 +81,16 @@ class LinkServer {
       res.write('Hello');
       res.end();
     });
-    this.httpServer.listen(port);
+    this.httpServer.listen(port, HOST);
     logger.log(`listening on port ${port} (HTTP)`);
   }
 
   handleLinkMessage(ws, msg) {
     const { type, payload } = msg;
     if (type === 'log') {
+      if (!payload || !Array.isArray(payload.args) || typeof payload.ns !== 'string') {
+        return;
+      }
       const { level, ns, args } = payload;
       // Skip debug messages
       if (level <= 0 && !DEBUG) {
@@ -119,26 +139,26 @@ class LinkServer {
 }
 
 const deserializeObject = (str) => {
-  return JSON.parse(str, (key, value) => {
-    if (typeof value === 'object' && value !== null) {
-      if (value.__undefined__) {
-        // NOTE: You should not rely on deserialized object's undefined,
-        // this is purely for inspection purposes.
-        return {
-          [inspect.custom]: () => undefined,
-        };
-      }
-      if (value.__number__) {
-        return parseFloat(value.__number__);
-      }
-      if (value.__error__) {
-        if (!value.stack) {
-          return value.string;
+  try {
+    const message = JSON.parse(str, (key, value) => {
+      if (typeof value === 'object' && value !== null) {
+        if (value.__undefined__) {
+          // Display undefined in developer logs without dropping an object key.
+          return {
+            [inspect.custom]: () => undefined,
+          };
         }
-        return retrace(value.stack);
+        if (value.__number__) {
+          return parseFloat(value.__number__);
+        }
+        if (value.__error__) {
+          return value.stack ? retrace(value.stack) : value.string;
+        }
       }
       return value;
-    }
-    return value;
-  });
+    });
+    return message && typeof message.type === 'string' ? message : null;
+  } catch {
+    return null;
+  }
 };

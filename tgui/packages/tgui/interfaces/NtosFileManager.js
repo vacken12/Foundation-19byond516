@@ -4,6 +4,7 @@ import { Fragment } from 'inferno';
 import { useBackend } from '../backend';
 import { Button, Section, Table } from '../components';
 import { NtosWindow } from '../layouts';
+import { sanitizeText } from '../sanitize';
 
 export const NtosFileManager = (props, context) => {
   const { act, data } = useBackend(context);
@@ -46,7 +47,7 @@ export const NtosFileManager = (props, context) => {
             {/* This dangerouslySetInnerHTML is only ever passed data that has passed through pencode2html
              * It should be safe enough to support pencode in this way.
              */}
-            {filedata && <div dangerouslySetInnerHTML={{ __html: filedata }} />}
+            {filedata && <div dangerouslySetInnerHTML={{ __html: sanitizeText(filedata, true) }} />}
           </Section>
         )) || (
           <Fragment>

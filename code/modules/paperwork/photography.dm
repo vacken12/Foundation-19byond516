@@ -90,7 +90,7 @@ var/global/photo_count = 0
 	output += "<img src='tmp_photo_[id].png' width='[90*photo_size]' style='-ms-interpolation-mode:nearest-neighbor' />"
 	output += "[scribble ? "<br>Written on the back:<br><i>[scribble]</i>" : ""]"
 	output += "</body></html>"
-	show_browser(user, output, "window=book;size=[130*photo_size]x[scribble ? 400 : 130*photo_size]")
+	show_static_document(user, output, "window=book;size=[130*photo_size]x[scribble ? 400 : 130*photo_size]")
 	for(var/atom/pAtom in resolveWeakrefList(meta_data))
 		SEND_SIGNAL(pAtom, COMSIG_PHOTO_SHOWN_OF, src, user)
 	onclose(user, "[name]")

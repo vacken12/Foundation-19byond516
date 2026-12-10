@@ -369,13 +369,15 @@
 		if("close")
 			close(can_be_suspended = FALSE)
 		if("openLink")
-			client << link(href_list["url"])
+			if(is_external_http_url(href_list["url"]))
+				client << link(href_list["url"])
 		if("cacheReloaded")
 			reinitialize()
 
 /datum/tgui_window/proc/set_mouse_macro()
 	if(mouse_event_macro_set)
 		return
+
 
 	var/list/byondToTguiEventMap = list(
 		"MouseDown" = "byond/mousedown",
@@ -409,3 +411,6 @@
 	for(var/mouseMacro in byondToTguiEventMap)
 		winset(client, null, "[mouseMacro]Window[id]Macro.parent=null")
 	mouse_event_macro_set = FALSE
+
+/datum/tgui_window/VV_static()
+	return ..() + list("id", "client", "locked_by")

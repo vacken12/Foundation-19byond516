@@ -17,6 +17,8 @@ nanoui is used to open and update nano browser uis
 	var/ui_key
 	// window_id is used as the window name/identifier for browse and onclose
 	var/window_id
+	// Action links are tied to the current opening of this window.
+	var/action_token
 	// the browser window width
 	var/width = 0
 	// the browser window height
@@ -113,7 +115,8 @@ nanoui is used to open and update nano browser uis
   * @return nothing
   */
 /datum/nanoui/proc/add_common_assets()
-	add_script("libraries.min", "nano/js/libraries.min.js") // A JS file comprising of jQuery, doT.js and jQuery Timer libraries (compressed together)
+	add_script("libraries.min", "nano/js/libraries.min.js")
+	add_script("nanopurify", "nano/js/nanopurify.js")
 	add_script("nano_utility", "nano/js/nano_utility.js") // The NanoUtility JS, this is used to store utility functions.
 	add_script("nano_template", "nano/js/nano_template.js") // The NanoTemplate JS, this is used to render templates.
 	add_script("nano_state_manager", "nano/js/nano_state_manager.js") // The NanoStateManager JS, it handles updates from the server and passes data to the current state
@@ -152,18 +155,22 @@ nanoui is used to open and update nano browser uis
   * @return 1 if closed, null otherwise.
   */
 /datum/nanoui/proc/update_status(push_update = 0)
-	var/atom/host = src_object && src_object.nano_host()
-	if(!host)
-		close()
-		return 1
-	var/new_status = host.CanUseTopic(user, state)
-	if(master_ui)
-		new_status = min(new_status, master_ui.status)
-
+	var/new_status = get_current_status()
 	if(new_status == STATUS_CLOSE)
 		close()
 		return 1
 	set_status(new_status, push_update)
+
+/datum/nanoui/proc/get_current_status()
+	var/datum/host = src_object?.nano_host()
+	if(QDELETED(host) || !user?.client || !state)
+		return STATUS_CLOSE
+	var/new_status = host.CanUseTopic(user, state)
+	if(state != GLOB.default_state)
+		new_status = min(new_status, state.can_use_topic(host, user))
+	if(master_ui)
+		new_status = min(new_status, master_ui.get_current_status())
+	return new_status
 
  /**
   * Set the ui to auto update (every master_controller tick)
@@ -367,45 +374,31 @@ nanoui is used to open and update nano browser uis
 	if(layout_header_key)
 		add_template("layoutHeader", "layout_[layout_header_key].tmpl")
 
-	var/head_content = ""
+	var/nonce = GenerateToken()
+	// doT compiles trusted templates with Function(). Executable script elements need the nonce.
+	var/head_content = "<meta http-equiv='Content-Security-Policy' content=\"script-src 'nonce-[nonce]' 'unsafe-eval'; object-src 'none'; frame-src 'none'; base-uri 'none'\">"
 
 	for(var/filename in scripts)
-		head_content += "<script type='text/javascript' src='[SSassets.transport.get_asset_url(filename)]'></script> "
+		head_content += "<script nonce='[nonce]' src='[html_encode(SSassets.transport.get_asset_url(filename))]'></script> "
 
 	for(var/filename in stylesheets)
-		head_content += "<link rel='stylesheet' type='text/css' href='[SSassets.transport.get_asset_url(filename)]'> "
+		head_content += "<link rel='stylesheet' type='text/css' href='[html_encode(SSassets.transport.get_asset_url(filename))]'> "
 
 	var/template_data_json = "{}" // An empty JSON object
 	if(templates.len > 0)
-		template_data_json = strip_improper(json_encode(templates))
+		template_data_json = html_encode(strip_improper(json_encode(templates)))
 
 	var/list/send_data = get_send_data(initial_data)
-	var/initial_data_json = replacetext(replacetext(json_encode(send_data), "&#34;", "&amp;#34;"), "'", "&#39;")
-	initial_data_json = strip_improper(initial_data_json);
+	var/initial_data_json = html_encode(strip_improper(json_encode(send_data)))
 
-	var/url_parameters_json = json_encode(list("src" = "\ref[src]"))
+	var/url_parameters_json = html_encode(json_encode(list("src" = "\ref[src]", "nano_token" = action_token)))
 
 	return {"
 <!DOCTYPE html>
 <html>
-	<meta http-equiv="Content-Type" content="text/html; charset=ISO-8859-1">
 	<head>
+		<meta charset="UTF-8">
 		<meta http-equiv="X-UA-Compatible" content="IE=edge">
-		<script type='text/javascript'>
-			function receiveUpdateData(jsonString)
-			{
-				// We need both jQuery and NanoStateManager to be able to recieve data
-				// At the moment any data received before those libraries are loaded will be lost
-				if (typeof NanoStateManager != 'undefined' && typeof jQuery != 'undefined')
-				{
-					NanoStateManager.receiveUpdateData(jsonString);
-				}
-				//else
-				//{
-				//	alert('browser.recieveUpdateData failed due to jQuery or NanoStateManager being unavailiable.');
-				//}
-			}
-		</script>
 		[head_content]
 	</head>
 	<body scroll=auto data-template-data='[template_data_json]' data-url-parameters='[url_parameters_json]' data-initial-data='[initial_data_json]'>
@@ -414,8 +407,7 @@ nanoui is used to open and update nano browser uis
 		<noscript>
 			<div id='uiNoScript'>
 				<h2>JAVASCRIPT REQUIRED</h2>
-				<p>Your Internet Explorer's Javascript is disabled (or broken).<br/>
-				Enable Javascript and then open this UI again.</p>
+				<p>Enable JavaScript in the BYOND browser and reopen this window.</p>
 			</div>
 		</noscript>
 	</body>
@@ -445,6 +437,7 @@ nanoui is used to open and update nano browser uis
 	if (stylesheets.len)
 		SSassets.transport.send_assets(user, stylesheets)
 
+	action_token = GenerateToken()
 	show_browser(user, get_html(), "window=[window_id];[window_size][window_options]")
 	winset(user, "mapwindow.map", "focus=true") // return keyboard focus to map
 	on_close_winset()
@@ -472,7 +465,9 @@ nanoui is used to open and update nano browser uis
 	is_auto_updating = 0
 	SSnano.ui_closed(src)
 	show_browser(user, null, "window=[window_id]")
-	for(var/datum/nanoui/child in children)
+	if(master_ui)
+		master_ui.children -= src
+	for(var/datum/nanoui/child in children.Copy())
 		child.close()
 	children.Cut()
 	state = null
@@ -520,8 +515,9 @@ nanoui is used to open and update nano browser uis
   * @return nothing
   */
 /datum/nanoui/Topic(href, href_list)
-	update_status(0) // update the status
-	if (status != STATUS_INTERACTIVE || user != usr) // If UI is not interactive or usr calling Topic is not the UI user
+	if (user != usr || !action_token || href_list["nano_token"] != action_token)
+		return
+	if (update_status(0) || status != STATUS_INTERACTIVE)
 		return
 
 	// This is used to toggle the nano map ui

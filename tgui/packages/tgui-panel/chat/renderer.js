@@ -4,6 +4,7 @@
  * @license MIT
  */
 
+import DOMPurify from 'dompurify';
 import { EventEmitter } from 'common/events';
 import { classes } from 'common/react';
 import { createLogger } from 'tgui/logging';
@@ -14,6 +15,14 @@ import { highlightNode, linkifyNode } from './replaceInTextNode';
 import { Tooltip } from '../../tgui/components';
 
 const logger = createLogger('chatRenderer');
+
+const sanitizeChatHtml = (html, stored) => DOMPurify.sanitize(html, {
+  USE_PROFILES: { html: true },
+  FORBID_TAGS: ['style', 'iframe', 'link', 'form', 'video', ...(stored ? ['a'] : [])],
+  ADD_URI_SAFE_ATTR: ['color'],
+  // Live server messages contain local BYOND links for actions like replying to PMs.
+  ALLOWED_URI_REGEXP: /^(?:https?:\/\/|byond:\/\/\?|\?|#|\/(?![\\/])|\.{1,2}\/|[a-z0-9_.-]+(?:[/#?]|$))/i,
+});
 
 // We consider this as the smallest possible scroll offset
 // that is still trackable.
@@ -328,6 +337,14 @@ class ChatRenderer {
     for (let payload of batch) {
       const message = createMessage(payload);
       let historical = message.stored;
+      if (typeof message.html === 'string') {
+        if (DOMPurify.isSupported) {
+          message.html = sanitizeChatHtml(message.html, historical);
+        } else {
+          message.text = message.text || message.html;
+          delete message.html;
+        }
+      }
 
       // Combine messages
       const combinable = this.getCombinableMessage(message);
@@ -362,6 +379,9 @@ class ChatRenderer {
         for (let i = 0; i < nodes.length; i++) {
           const childNode = nodes[i];
           const targetName = childNode.getAttribute('data-component');
+          if (!Object.prototype.hasOwnProperty.call(TGUI_CHAT_COMPONENTS, targetName)) {
+            continue;
+          }
           // Let's pull out the attibute info we need
           let outputProps = {};
           for (let j = 0; j < childNode.attributes.length; j++) {
@@ -381,10 +401,11 @@ class ChatRenderer {
               }
             }
 
-            let canon_name = attribute.nodeName.replace('data-', '');
+            const name = attribute.nodeName.replace('data-', '');
             // html attributes don't support upper case chars, so we need to map
-            canon_name = TGUI_CHAT_ATTRIBUTES_TO_PROPS[canon_name];
-            outputProps[canon_name] = working_value;
+            if (Object.prototype.hasOwnProperty.call(TGUI_CHAT_ATTRIBUTES_TO_PROPS, name)) {
+              outputProps[TGUI_CHAT_ATTRIBUTES_TO_PROPS[name]] = working_value;
+            }
           }
           const oldHtml = { __html: childNode.innerHTML };
           while (childNode.firstChild) {
