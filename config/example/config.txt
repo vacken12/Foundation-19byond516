@@ -302,6 +302,9 @@ EVENT_CUSTOM_START_MAJOR 80;100
 ## able to use the more powerful debug options.
 #DEBUG_PARANOID
 
+## Set to 1 to enable SDQL2 for admins with both R_HOST and R_DEBUG. Requires a server restart.
+ENABLE_SDQL2 0
+
 ## Uncomment to disable the restrictive weldervision overlay.
 #DISABLE_WELDER_VISION
 
