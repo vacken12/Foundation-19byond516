@@ -3,6 +3,7 @@
 
 //Note: For use in BS12, need text_starts_with proc, and to modify the action on select to use BS12's object edit command(s).
 
+#ifdef FOUNDATION_OFFLINE_SDQL
 /client/proc/SDQL_query(query_text as message)
 	set category = "Admin"
 	if(usr?.client != src || !check_rights(R_DEBUG, TRUE, src) || !check_rights(R_HOST, TRUE, src))
@@ -326,6 +327,8 @@
 
 				//text += "[t]<br>"
 			show_browser(usr, text, "window=sdql_result")
+
+#endif
 
 /proc/SDQL_evaluate(datum/object, list/equation)
 	if(equation.len == 0)

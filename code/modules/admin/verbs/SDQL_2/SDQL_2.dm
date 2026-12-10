@@ -22,20 +22,26 @@
 	vars[var_name] = new_value
 	return 1
 
+/client/proc/can_use_sdql2()
+	return config?.sdql2_enabled && check_rights(R_DEBUG, FALSE, src) && check_rights(R_HOST, FALSE, src)
+
 /client/proc/SDQL2_query(query_text as message)
 	set category = "Debug"
+	set name = "SDQL2"
 
-	if(!check_rights(R_DEBUG))  // Shouldn't happen... but just to be safe.
-		message_staff(SPAN_WARNING("ERROR: Non-admin [usr.key] attempted to execute the following SDQL query: [query_text]"))
-		log_admin("Non-admin [usr.key] attempted to execute the following SDQL query: [query_text]!")
+	if(usr?.client != src || !can_use_sdql2())
 		return
 
-	if(!query_text || length(query_text) < 1)
+	if(!istext(query_text) || !length(query_text))
+		return
+
+	var/confirmation = input(src, "SDQL2 can modify round state and execute server procedures. Type Yes to run this query.", "Run SDQL2 Query?") as null|text
+	if(confirmation != "Yes" || usr?.client != src || !can_use_sdql2())
 		return
 
 	var/query_log = "[key_name(src)] executed SDQL query: \"[query_text]\"."
 	to_world_log(query_log)
-	log_and_message_staff(query_log)
+	log_admin(query_log)
 	sleep(-1) // Incase the server crashes due to a huge query, we allow the server to log the above things (it might just delay it).
 
 	var/list/query_list = SDQL2_tokenize(query_text)
@@ -50,6 +56,9 @@
 
 	try
 		for(var/list/query_tree in querys)
+			if(!can_use_sdql2())
+				return
+
 			var/list/from_objs = list()
 			var/list/select_types = list()
 
