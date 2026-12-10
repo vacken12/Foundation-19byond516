@@ -197,8 +197,10 @@ var/list/admin_verbs_debug = list(
 	/client/proc/enable_debug_verbs,
 	/client/proc/callproc,
 	/client/proc/callproc_target,
+	// The original SDQL engine is only available in offline maintenance builds.
+	#ifdef FOUNDATION_OFFLINE_SDQL
 	/client/proc/SDQL_query,
-	/client/proc/SDQL2_query,
+	#endif
 	/client/proc/Jump,
 	/client/proc/jumptomob,
 	/client/proc/jumptocoord,
@@ -281,6 +283,7 @@ var/list/admin_verbs_hideable = list(
 	/client/proc/cmd_admin_list_open_jobs,
 	/client/proc/callproc,
 	/client/proc/callproc_target,
+	/client/proc/SDQL2_query,
 	/client/proc/reload_admins,
 	/client/proc/cmd_debug_make_powernets,
 	/client/proc/debug_controller,
@@ -352,6 +355,8 @@ var/list/admin_verbs_mentors = list(
 			add_verb(src, admin_verbs_debug)
 			if(config.debugparanoid && !(holder.rights & R_ADMIN))
 				remove_verb(src, admin_verbs_paranoid_debug) //Right now it's just callproc but we can easily add others later on.
+		if(can_use_sdql2())
+			add_verb(src, /client/proc/SDQL2_query)
 		if(holder.rights & R_POSSESS)
 			add_verb(src, admin_verbs_possess)
 		if(holder.rights & R_PERMISSIONS)
@@ -378,6 +383,7 @@ var/list/admin_verbs_mentors = list(
 		admin_verbs_fun,
 		admin_verbs_server,
 		admin_verbs_debug,
+		/client/proc/SDQL2_query,
 		admin_verbs_possess,
 		admin_verbs_permissions,
 		/client/proc/stealth,

@@ -38,12 +38,12 @@
 		return TopicResponse("Invalid topic parameters JSON")
 
 	var/their_sCK = topic_parameters[DMAPI5_PARAMETER_ACCESS_IDENTIFIER]
-	if(check_access_identifier && their_sCK != access_identifier)
+	if(check_access_identifier && (!istext(access_identifier) || !length(access_identifier) || their_sCK != access_identifier))
 		TGS_DEBUG_LOG("ProcessRawTopic: access identifier check failed")
 		return TopicResponse("Failed to decode [DMAPI5_PARAMETER_ACCESS_IDENTIFIER] or it does not match!")
 
 	var/command = topic_parameters[DMAPI5_TOPIC_PARAMETER_COMMAND_TYPE]
-	if(!isnum(command))
+	if(!isfinite(command))
 		TGS_DEBUG_LOG("ProcessRawTopic: command type check failed")
 		return TopicResponse("Failed to decode [DMAPI5_TOPIC_PARAMETER_COMMAND_TYPE]!")
 

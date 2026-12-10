@@ -130,8 +130,10 @@
 	. = ..()
 	if(!.)
 		if(href_list["remove_entry"])
+			if(!check_rights(R_ADMIN) || locate(href_list["caller"]) != usr)
+				return
 			var/datum/value = locate(href_list["remove_entry"])
-			if(istype(value))
+			if(istype(value) && (value in SSpersistence.tracking_values[type]))
 				RemoveValue(value)
 				. = TRUE
 		if(.)

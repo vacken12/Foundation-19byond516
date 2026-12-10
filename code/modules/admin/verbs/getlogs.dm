@@ -23,12 +23,12 @@
 	set desc = "Give somebody access to any session logfiles saved to the /log/runtime/ folder."
 	set category = null
 
-	if(!src.holder)
+	if(!check_rights(R_SERVER, FALSE, src))
 		to_chat(src, FONT_COLORED("red","Only Admins may use this command."))
 		return
 
 	var/client/target = input(src,"Choose somebody to grant access to the server's runtime logs (permissions expire at the end of each round):","Grant Permissions",null) as null|anything in GLOB.clients
-	if(!istype(target,/client))
+	if(!check_rights(R_SERVER, FALSE, src) || !istype(target, /client) || !(target in GLOB.clients))
 		to_chat(src, FONT_COLORED("red","Error: giveruntimelog(): Client not found."))
 		return
 
@@ -44,15 +44,17 @@
 	set desc = "Retrieve any session logfiles saved by dreamdeamon."
 	set category = null
 
+	if(!check_rights(R_SERVER, FALSE, src) && !(/client/proc/getruntimelog in verbs))
+		return
 	var/path = browse_files("data/logs/runtime/")
-	if(!path)
+	if(!path || (!check_rights(R_SERVER, FALSE, src) && !(/client/proc/getruntimelog in verbs)))
 		return
 
 	if(file_spam_check())
 		return
 
-	message_staff("[key_name_admin(src)] accessed file: [path]")
-	src << browse(file(path), "window=runtimes")
+	message_staff("[key_name_admin(src)] accessed file: [html_encode(path)]")
+	src << ftp(file(path))
 	to_chat(src, "Attempting to send file, this may take a fair few minutes if the file is very large.")
 	return
 
@@ -64,17 +66,17 @@
 	set desc = "Fetch logfiles from data/logs"
 	set category = "Admin"
 
-	if(!check_rights(R_ADMIN|R_MOD, TRUE))
+	if(!check_rights(R_SERVER, TRUE, src))
 		return
 
 	var/path = browse_files("data/logs/")
-	if(!path)
+	if(!path || !check_rights(R_SERVER, TRUE, src))
 		return
 
 	if(file_spam_check())
 		return
 
-	message_staff("[key_name_admin(src)] accessed file: [path]")
+	message_staff("[key_name_admin(src)] accessed file: [html_encode(path)]")
 	to_target(src, ftp(file(path)))
 	to_chat(src, "Attempting to send file, this may take a fair few minutes if the file is very large.")
 	return
@@ -88,13 +90,13 @@
 	set name = "Show Today Server Log"
 	set desc = "Shows today's server log."
 
-	if(!check_rights(R_ADMIN|R_MOD, TRUE))
+	if(usr?.client != owner || !check_rights(R_SERVER, TRUE, owner))
 		return
 
 	if( diary )
-		to_target(src, ftp(diary))
+		to_target(owner, ftp(diary))
 	else
-		to_chat(src, FONT_COLORED("red","Error: view_txt_log(): diary global is null."))
+		to_chat(owner, FONT_COLORED("red","Error: view_txt_log(): diary global is null."))
 		return
 	return
 
@@ -104,11 +106,10 @@
 	set name = "Show Server Attack Log"
 	set desc = "Shows today's server attack log."
 
-	var/path = "data/logs/[time2text(world.realtime,"YYYY/MM-Month/DD-Day")] Attack.log"
-	if( fexists(path) )
-		src << ftp(file(path))
-	else
-		to_chat(src, FONT_COLORED("red","Error: view_atk_log(): File not found/Invalid path([path])."))
+	if(usr?.client != owner || !check_rights(R_SERVER, TRUE, owner))
 		return
-	usr << ftp(file(path))
-	return
+	var/path = "data/logs/[time2text(world.realtime,"YYYY/MM-Month/DD-Day")] Attack.log"
+	if(!fexists(path))
+		to_chat(owner, FONT_COLORED("red","Error: view_atk_log(): File not found/Invalid path([path])."))
+		return
+	to_target(owner, ftp(file(path)))

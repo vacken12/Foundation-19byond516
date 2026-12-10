@@ -5,9 +5,9 @@
 	. = ..()
 	if(!.)
 		return
-	var/dat = "<B>Admin Log<HR></B>"
-	for(var/l in GLOB.admin_log)
-		dat += "<li>[l]</li>"
-	if(!GLOB.admin_log.len)
+	var/dat = "<b>Admin Log</b><hr>"
+	if(length(GLOB.admin_log))
+		dat += "<pre style='white-space:pre-wrap'>[html_encode(GLOB.admin_log.Join("\n"))]</pre>"
+	else
 		dat += "No-one has done anything this round!"
-	show_browser(user, dat, "window=admin_log")
+	show_static_document(user, dat, "window=admin_log")

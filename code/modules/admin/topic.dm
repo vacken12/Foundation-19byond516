@@ -107,11 +107,12 @@
 		DB_ban_record(bantype, playermob, banduration, banreason, banjob, null, banckey, banip, bancid )
 
 	else if(href_list["editrights"])
-		if(!check_rights(R_PERMISSIONS))
+		if(!check_rights(R_PERMISSIONS) || (href_list["editrights"] != "show" && href_list["admin_token"] != href_token))
 			message_staff("[key_name_admin(usr)] attempted to edit the admin permissions without sufficient rights.")
 			log_admin("[key_name(usr)] attempted to edit the admin permissions without sufficient rights.")
 			return
 
+		var/client/actor = usr.client
 		var/adm_ckey
 
 		var/task = href_list["editrights"]
@@ -130,10 +131,13 @@
 				return
 
 		var/datum/admins/D = GLOB.admin_datums[adm_ckey]
+		if(task != "show" && !can_edit_admin_assignment(actor, adm_ckey, D))
+			return
 
 		if(task == "remove")
 			if(alert("Are you sure you want to remove [adm_ckey]?","Message","Yes","Cancel") == "Yes")
-				if(!D)	return
+				if(!D || !can_edit_admin_assignment(actor, adm_ckey, D))
+					return
 				GLOB.admin_datums -= adm_ckey
 				D.disassociate()
 
@@ -165,12 +169,16 @@
 							if(new_rank in admin_ranks)
 								rights = admin_ranks[new_rank]		//we typed a rank which already exists, use its rights
 							else
+								if(!can_edit_admin_assignment(actor, adm_ckey, D, rights))
+									return
 								admin_ranks[new_rank] = 0			//add the new rank to admin_ranks
 				else
 					if(config.admin_legacy_system)
 						new_rank = ckeyEx(new_rank)
 						rights = admin_ranks[new_rank]				//we input an existing rank, use its rights
 
+			if(!can_edit_admin_assignment(actor, adm_ckey, D, rights))
+				return
 			if(D)
 				D.disassociate()								//remove adminverbs and unlink from client
 				D.rank = new_rank								//update the rank
@@ -181,8 +189,8 @@
 			var/client/C = GLOB.ckey_directory[adm_ckey]					//find the client with the specified ckey (if they are logged in)
 			D.associate(C)											//link up with the client and add verbs
 
-			to_chat(C, "[key_name_admin(usr)] has set your admin rank to: [new_rank].")
-			message_staff("[key_name_admin(usr)] edited the admin rank of [adm_ckey] to [new_rank]")
+			to_chat(C, "[key_name_admin(usr)] has set your admin rank to: [html_encode(new_rank)].")
+			message_staff("[key_name_admin(usr)] edited the admin rank of [adm_ckey] to [html_encode(new_rank)]")
 			log_admin("[key_name(usr)] edited the admin rank of [adm_ckey] to [new_rank]")
 			log_admin_rank_modification(adm_ckey, new_rank)
 
@@ -192,10 +200,15 @@
 			for(var/i=1, i<=R_MAXPERMISSION, i<<=1)		//that <<= is shorthand for i = i << 1. Which is a left bitshift
 				permissionlist[rights2text(i)] = i
 			var/new_permission = input("Select a permission to turn on/off", "Permission toggle", null, null) as null|anything in permissionlist
-			if(!new_permission)	return
-			D.rights ^= permissionlist[new_permission]
+			var/permission = permissionlist[new_permission]
+			if(!permission || !(rights & permission) || !can_edit_admin_assignment(actor, adm_ckey, D, D.rights ^ permission))
+				return
 
 			var/client/C = GLOB.ckey_directory[adm_ckey]
+			// Remove verbs using the old rights before adding the new set.
+			D.disassociate()
+			D.rights ^= permission
+			D.associate(C)
 			to_chat(C, "[key_name_admin(usr)] has toggled your permission: [new_permission].")
 			message_staff("[key_name_admin(usr)] toggled the [new_permission] permission of [adm_ckey]")
 			log_admin("[key_name(usr)] toggled the [new_permission] permission of [adm_ckey]")
@@ -1278,10 +1291,13 @@
 			return
 		show_fax_admin(fax)
 	else if (href_list["AdminFaxViewPage"])
+		if(!check_rights(R_ADMIN|R_MOD))
+			return
 		var/page = text2num(href_list["AdminFaxViewPage"])
 		var/obj/item/paper_bundle/bundle = locate(href_list["paper_bundle"])
 
-		if (!bundle) return
+		if(!bundle || !isfinite(page) || page != round(page) || page < 1 || page > length(bundle.pages))
+			return
 
 		if (istype(bundle.pages[page], /obj/item/paper))
 			var/obj/item/paper/P = bundle.pages[page]
@@ -1292,8 +1308,12 @@
 		return
 
 	else if(href_list["FaxReply"])
+		if(!check_rights(R_ADMIN|R_MOD))
+			return
 		var/obj/machinery/photocopier/faxmachine/fax = locate(href_list["originfax"])
-		var/replyorigin = href_list["replyorigin"]
+		if(!fax || !istext(href_list["replyorigin"]))
+			return
+		var/replyorigin = sanitize(href_list["replyorigin"])
 
 
 		var/obj/item/paper/admin/P = new /obj/item/paper/admin( null ) //hopefully the null loc won't cause trouble for us

@@ -102,7 +102,7 @@
 			footer_custom_text = output
 
 /obj/item/paper/admin/Topic(href, href_list)
-	if(!check_rights(R_ADMIN|R_MOD))
+	if(!admindatum || usr?.client != admindatum.owner || !check_rights(R_ADMIN|R_MOD))
 		return
 
 	if(href_list["write"])
@@ -139,6 +139,8 @@
 	if(href_list["confirm"])
 		switch(tgui_alert(usr, "Are you sure you want to send the fax as is?", "Confirm Sending", list("Yes", "No")))
 			if("Yes")
+				if(usr?.client != admindatum?.owner || !check_rights(R_ADMIN|R_MOD))
+					return
 				info = header + info + (body_append_text ? body_append_text : "") + footer
 				updateinfolinks()
 				close_browser(usr, "window=adminpaper_\ref[src]")

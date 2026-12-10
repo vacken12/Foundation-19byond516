@@ -23,17 +23,27 @@ var/list/ticket_panels = list()
 		timeout = TRUE
 		close()
 
+/datum/ticket/proc/can_view(client/viewer)
+	return viewer && (owner.ckey == viewer.ckey || check_rights(R_ADMIN|R_MOD, FALSE, viewer))
+
 /datum/ticket/proc/close(datum/client_lite/closed_by)
 	if(status == TICKET_CLOSED)
 		return
 
-	if(status == TICKET_ASSIGNED && !((closed_by.ckey in assigned_admin_ckeys()) || owner.ckey == closed_by.ckey) && alert(client_by_ckey(closed_by.ckey), "You are not assigned to this ticket. Are you sure you want to close it?",  "Close ticket?" , "Yes" , "No") != "Yes")
-		return
-
-	if(timeout == FALSE)
-		var/client/real_client = client_by_ckey(closed_by.ckey)
-		if(status == TICKET_ASSIGNED && (!real_client || !check_rights(R_ADMIN|R_MOD, FALSE, real_client))) // non-admins can only close a ticket if no admin has taken it
+	if(!timeout)
+		if(!closed_by)
 			return
+		var/client/actor = client_by_ckey(closed_by.ckey)
+		if(!can_view(actor))
+			return
+		if(status == TICKET_ASSIGNED)
+			if(!check_rights(R_ADMIN|R_MOD, FALSE, actor))
+				return
+			if(!(closed_by.ckey in assigned_admin_ckeys()) && owner.ckey != closed_by.ckey)
+				if(alert(actor, "You are not assigned to this ticket. Are you sure you want to close it?", "Close ticket?", "Yes", "No") != "Yes")
+					return
+				if(status == TICKET_CLOSED || !check_rights(R_ADMIN|R_MOD, FALSE, actor))
+					return
 
 	src.status = TICKET_CLOSED
 
@@ -50,14 +60,17 @@ var/list/ticket_panels = list()
 	return 1
 
 /datum/ticket/proc/take(datum/client_lite/assigned_admin)
-	if(status == TICKET_CLOSED)
+	if(status == TICKET_CLOSED || !assigned_admin)
+		return
+	var/client/actor = client_by_ckey(assigned_admin.ckey)
+	if(!check_rights(R_ADMIN|R_MOD, FALSE, actor) || assigned_admin.ckey == owner.ckey)
 		return
 
-	if(assigned_admin.ckey == owner.ckey)
-		return
-
-	if(status == TICKET_ASSIGNED && ((assigned_admin.ckey in assigned_admin_ckeys()) || alert(client_by_ckey(assigned_admin.ckey), "This ticket is already assigned. Do you want to add yourself to the ticket?",  "Join ticket?" , "Yes" , "No") != "Yes"))
-		return
+	if(status == TICKET_ASSIGNED)
+		if((assigned_admin.ckey in assigned_admin_ckeys()) || alert(actor, "This ticket is already assigned. Do you want to add yourself to the ticket?", "Join ticket?", "Yes", "No") != "Yes")
+			return
+		if(status == TICKET_CLOSED || !check_rights(R_ADMIN|R_MOD, FALSE, actor) || (assigned_admin.ckey in assigned_admin_ckeys()))
+			return
 
 	assigned_admins |= assigned_admin
 	src.status = TICKET_ASSIGNED
@@ -118,13 +131,15 @@ var/list/ticket_panels = list()
 	var/client/C = ticket_panel_window.user.client
 	if(!C)
 		return
+	if(open_ticket && !open_ticket.can_view(C))
+		open_ticket = null
 
 	var/list/dat = list()
 
 	var/list/ticket_dat = list()
 	for(var/id = tickets.len, id >= 1, id--)
 		var/datum/ticket/ticket = tickets[id]
-		if(check_rights(R_ADMIN|R_MOD, FALSE, C) || ticket.owner.ckey == C.ckey)
+		if(ticket.can_view(C))
 			var/client/owner_client = client_by_ckey(ticket.owner.ckey)
 			var/open = 0
 			var/status = "Unknown status"
@@ -171,7 +186,8 @@ var/list/ticket_panels = list()
 			var/list/msg_dat = list()
 			for(var/datum/ticket_msg/msg in open_ticket.msgs)
 				var/msg_to = msg.msg_to ? msg.msg_to : "Adminhelp"
-				msg_dat += "<li>\[[msg.time_stamp]\] [msg.msg_from] -> [msg_to]: [C.holder ? generate_ahelp_key_words(C.mob, msg.msg) : msg.msg]</li>"
+				var/plain_message = html_encode(html_decode(msg.msg))
+				msg_dat += "<li>\[[msg.time_stamp]\] [html_encode(msg.msg_from)] -&gt; [html_encode(msg_to)]: [check_rights(R_ADMIN|R_MOD, FALSE, C) ? generate_ahelp_key_words(C.mob, plain_message) : plain_message]</li>"
 
 			if(msg_dat.len)
 				dat += "<ul>[jointext(msg_dat, null)]</ul></div>"
@@ -184,20 +200,21 @@ var/list/ticket_panels = list()
 	return jointext(dat, null)
 
 /datum/ticket_panel/Topic(href, href_list)
-	if(usr && usr.client && usr != ticket_panel_window.user)
-		if(href_list["close"]) // catch the case where a user switches mobs, then closes the window that was linked to the old mob
-			ticket_panels -= usr.client
-		else
-			usr.client.view_tickets()
-			var/datum/ticket_panel/new_panel = ticket_panels[usr.client]
+	var/client/viewer = usr?.client
+	if(!viewer || ticket_panels[viewer] != src)
+		return
+	if(href_list["close"])
+		ticket_panels -= viewer
+		return
+	if(usr != ticket_panel_window.user)
+		viewer.view_tickets()
+		var/datum/ticket_panel/new_panel = ticket_panels[viewer]
+		if(open_ticket?.can_view(viewer))
 			new_panel.open_ticket = open_ticket
-			new_panel.Topic(href, href_list)
-			return
+		new_panel.Topic(href, href_list)
+		return
 
 	..()
-
-	if(href_list["close"])
-		ticket_panels -= usr.client
 
 	switch(href_list["action"])
 		if("unview")
@@ -206,10 +223,7 @@ var/list/ticket_panels = list()
 			ticket_panel_window.update()
 
 	var/datum/ticket/ticket = locate(href_list["ticket"])
-	if(!ticket)
-		return
-
-	if(!(check_rights(R_ADMIN|R_MOD, FALSE, usr)) && (ticket.owner.ckey != usr.ckey))
+	if(!istype(ticket) || !ticket.can_view(viewer))
 		return
 
 	switch(href_list["action"])
@@ -222,7 +236,6 @@ var/list/ticket_panels = list()
 		if("close")
 			ticket.close(client_repository.get_lite_client(usr.client))
 		if("pm")
-			ticket.take(client_repository.get_lite_client(usr.client))
 			if(check_rights(R_ADMIN|R_MOD, FALSE, usr) && ticket.owner.ckey != usr.ckey)
 				usr.client.cmd_admin_pm(client_by_ckey(ticket.owner.ckey), ticket = ticket)
 			else if(ticket.status == TICKET_ASSIGNED)
@@ -230,7 +243,7 @@ var/list/ticket_panels = list()
 				var/admin_found = 0
 				for(var/datum/client_lite/admin in ticket.assigned_admins)
 					var/client/admin_client = client_by_ckey(admin.ckey)
-					if(admin_client)
+					if(check_rights(R_ADMIN|R_MOD, FALSE, admin_client))
 						admin_found = 1
 						usr.client.cmd_admin_pm(admin_client, ticket = ticket)
 						break
@@ -246,6 +259,7 @@ var/list/ticket_panels = list()
 	var/datum/ticket_panel/ticket_panel = new()
 	ticket_panels[src] = ticket_panel
 	ticket_panel.ticket_panel_window = new(src.mob, "ticketpanel", "Ticket Manager", 1024, 768, ticket_panel)
+	ticket_panel.ticket_panel_window.add_head_content(STATIC_DOCUMENT_POLICY)
 
 	ticket_panel.ticket_panel_window.set_content(ticket_panel.get_dat())
 	ticket_panel.ticket_panel_window.open()

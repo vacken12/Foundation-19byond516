@@ -118,20 +118,20 @@
 							var/atom/a = t
 
 							if(a.x)
-								text += ": [t] at [ADMIN_COORDJMP(a)]<br>"
+								text += ": [html_encode("[t]")] at [ADMIN_COORDJMP(a)]<br>"
 
 							else if(a.loc && a.loc.x)
-								text += ": [t] in [a.loc] [ADMIN_VV(a.loc)] at [ADMIN_COORDJMP(a)]<br>"
+								text += ": [html_encode("[t]")] in [html_encode("[a.loc]")] [ADMIN_VV(a.loc)] at [ADMIN_COORDJMP(a)]<br>"
 
 							else
-								text += ": [t]<br>"
+								text += ": [html_encode("[t]")]<br>"
 
 						else
-							text += ": [t]<br>"
+							text += ": [html_encode("[t]")]<br>"
 						CHECK_TICK
 					if(!text)
 						text = "No results found."
-					show_browser(usr, text, "window=SDQL-result")
+					show_static_document(usr, text, "window=SDQL-result")
 
 				if("update")
 					if("set" in query_tree)

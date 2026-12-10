@@ -47,9 +47,9 @@
 			choices.Insert(1,"/")
 
 		var/choice = input(src,"Choose a file to access:","Download",null) as null|anything in choices
+		if(!istext(choice) || !(choice in choices))
+			return
 		switch(choice)
-			if(null)
-				return
 			if("/")
 				path = root
 				continue

@@ -18,7 +18,7 @@
 		var/on_close_logic = ui.on_close_logic
 		ui.close()
 
-		if(ui.ref)
+		if(ui_ref)
 			var/href = "close=1"
 			src.Topic(href, params2list(href), ui_ref)
 		else if(on_close_logic)
