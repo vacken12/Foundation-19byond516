@@ -261,6 +261,8 @@ SUBSYSTEM_DEF(offsites)
 
 /// Intended for staff. Uses admin holder to view paper bundles, normal calls for everything else. usr by default.
 /proc/show_fax_admin(obj/item/fax, mob/user = usr)
+	if(!check_rights(R_ADMIN|R_MOD, FALSE, user?.client))
+		return
 	if (istype(fax, /obj/item/paper))
 		var/obj/item/paper/P = fax
 		P.show_content(user, TRUE)
@@ -275,8 +277,8 @@ SUBSYSTEM_DEF(offsites)
 
 		for (var/page = 1, page <= B.pages.len, page++)
 			var/obj/pageobj = B.pages[page]
-			data += "<A href='byond://?_src_=holder;AdminFaxViewPage=[page];paper_bundle=\ref[B]'>Page [page] - [pageobj.name]</A><BR>"
+			data += "<A href='byond://?_src_=holder;AdminFaxViewPage=[page];paper_bundle=\ref[B]'>Page [page] - [html_encode(pageobj.name)]</A><BR>"
 
-		show_browser(user, data, "window=[B.name]")
+		show_static_document(user, data, "window=admin_fax_\ref[B]")
 	else
 		to_chat(user, SPAN_WARNING("The faxed item is not viewable. This is probably a bug, and should be reported on the tracker. Fax type: [fax ? fax.type : "null"]"))

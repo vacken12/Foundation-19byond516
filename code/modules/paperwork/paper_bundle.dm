@@ -51,7 +51,7 @@
 		if(istype(W, /obj/item/tape_roll))
 			return 0
 		if(istype(W, /obj/item/pen))
-			show_browser(user, "", "window=[name]") //Closes the dialog
+			show_browser(user, null, "window=paper_bundle_\ref[src]")
 		var/obj/P = pages[page]
 		P.attackby(W, user)
 
@@ -126,14 +126,13 @@
 
 	if(istype(pages[page], /obj/item/paper))
 		var/obj/item/paper/P = W
-		dat+= "<HTML><HEAD><meta charset='utf-8'><TITLE>[P.name]</TITLE></HEAD><BODY>[P.show_info(user)][P.stamps]</BODY></HTML>"
-		show_browser(user, dat, "window=[name]")
+		dat += "[P.show_info(user)][P.stamps]"
+		show_static_document(user, dat, "window=paper_bundle_\ref[src]")
 	else if(istype(pages[page], /obj/item/photo))
 		var/obj/item/photo/P = W
-		dat += "<html><head><title>[P.name]</title></head><body style='overflow:hidden'>"
-		dat += "<div> <img src='tmp_photo.png' width = '180'[P.scribble ? "<div> Written on the back:<br><i>[P.scribble]</i>" : null ]</body></html>"
+		dat += "<div><img src='tmp_photo.png' width='180'></div>[P.scribble ? "<div>Written on the back:<br><i>[P.scribble]</i></div>" : ""]"
 		send_rsc(user, P.img, "tmp_photo.png")
-		show_browser(user, JOINTEXT(dat), "window=[name]")
+		show_static_document(user, dat, "window=paper_bundle_\ref[src]")
 
 /obj/item/paper_bundle/attack_self(mob/user as mob)
 	src.show_content(user)

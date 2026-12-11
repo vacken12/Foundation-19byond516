@@ -20,6 +20,7 @@ import { createLogger } from './logging';
 import { resumeRenderer, suspendRenderer } from './renderer';
 
 const logger = createLogger('backend');
+let actionToken: string | undefined;
 
 export const backendUpdate = createAction('backend/update');
 export const backendSetSharedState = createAction('backend/setSharedState');
@@ -60,11 +61,18 @@ export const backendReducer = (state = initialState, action) => {
     const shared = { ...state.shared };
     if (payload.shared) {
       for (let key of Object.keys(payload.shared)) {
+        if (key === '__proto__' || key === 'constructor' || key === 'prototype') {
+          continue;
+        }
         const value = payload.shared[key];
         if (value === '') {
           shared[key] = undefined;
         } else {
-          shared[key] = JSON.parse(value);
+          try {
+            shared[key] = JSON.parse(value);
+          } catch {
+            delete shared[key];
+          }
         }
       }
     }
@@ -124,11 +132,13 @@ export const backendMiddleware = (store) => {
     const { type, payload } = action;
 
     if (type === 'update') {
+      actionToken = payload.config?.window?.actionToken;
       store.dispatch(backendUpdate(payload));
       return;
     }
 
     if (type === 'suspend') {
+      actionToken = undefined;
       store.dispatch(backendSuspendSuccess());
       return;
     }
@@ -230,7 +240,9 @@ export const sendAct = (action: string, payload: object = {}) => {
     logger.error(`Payload for act() must be an object, got this:`, payload);
     return;
   }
-  Byond.sendMessage('act/' + action, payload);
+  if (actionToken) {
+    Byond.sendMessage({ type: 'act/' + action, ui_token: actionToken, payload });
+  }
 };
 
 type BackendState<TData> = {
@@ -353,6 +365,7 @@ export const useSharedState = <T>(
       // prettier-ignore
       Byond.sendMessage({
         type: 'setSharedState',
+        ui_token: actionToken,
         key,
         value: JSON.stringify(
           typeof nextState === 'function'

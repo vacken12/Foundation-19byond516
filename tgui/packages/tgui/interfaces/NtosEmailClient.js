@@ -16,6 +16,7 @@ import {
   Tabs,
 } from '../components';
 import { NtosWindow } from '../layouts';
+import { sanitizeText } from '../sanitize';
 
 export const NtosEmailClient = (props, context) => {
   const { act, data } = useBackend(context);
@@ -257,7 +258,7 @@ export const NtosEmailClientViewMessage = (props, context) => {
             {/* This dangerouslySetInnerHTML is only ever passed data that has passed through pencode2html
              * It should be safe enough to support pencode in this way.
              */}
-            <div dangerouslySetInnerHTML={{ __html: cur_body }} />
+            <div dangerouslySetInnerHTML={{ __html: sanitizeText(cur_body || '', true) }} />
           </Section>
         </LabeledList.Item>
       </LabeledList>
@@ -384,7 +385,7 @@ const NtosEmailClientNewMessage = (props, context) => {
           <Flex>
             <Flex.Item grow={1}>
               <Section width="99%" inline>
-                <div dangerouslySetInnerHTML={{ __html: msg_body }} />
+                <div dangerouslySetInnerHTML={{ __html: sanitizeText(msg_body || '', true) }} />
               </Section>
             </Flex.Item>
             <Flex.Item>

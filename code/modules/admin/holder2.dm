@@ -55,6 +55,8 @@ GLOBAL_PROTECT(href_token)
 /datum/admins/proc/disassociate()
 	if(owner)
 		GLOB.admins -= owner
+		callproc = null
+		href_token = GenerateToken()
 		owner.remove_admin_verbs()
 		owner.deadmin_holder = owner.holder
 		owner.holder = null

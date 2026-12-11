@@ -11,6 +11,7 @@ import {
   Section,
 } from '../components';
 import { NtosWindow } from '../layouts';
+import { sanitizeText } from '../sanitize';
 
 export const NtosNewsBrowser = (props, context) => {
   const { act, data } = useBackend(context);
@@ -69,7 +70,7 @@ const SelectedArticle = (props, context) => {
       {/* News articles are written in premade .html files and cannot be edited by players, so it should be
        * safe enough to use dangerouslySetInnerHTML here.
        */}
-      <div dangerouslySetInnerHTML={{ __html: content }} />
+      <div dangerouslySetInnerHTML={{ __html: sanitizeText(content || '', true) }} />
     </Section>
   );
 };

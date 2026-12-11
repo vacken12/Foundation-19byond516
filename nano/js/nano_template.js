@@ -10,6 +10,10 @@ var NanoTemplate = function () {
 
     var init = function () {
         // We store templateData in the body tag, it's as good a place as any
+		if (!window.DOMPurify || !window.DOMPurify.isSupported) {
+			$('#uiLayout').text('NanoUI requires an up-to-date BYOND client with WebView2.');
+			return;
+		}
 		_templateData = $('body').data('templateData');
 
 		if (_templateData == null)
@@ -104,7 +108,15 @@ var NanoTemplate = function () {
                 alert('ERROR: Template "' + templateKey + '" failed to compile!');
                 return '<h2>Template error (failed to compile)</h2>';
             }
-            return _compiledTemplates[templateKey].call(this, data['data'], data['config'], _helpers);
+            var html = _compiledTemplates[templateKey].call(this, data['data'], data['config'], _helpers);
+            return window.DOMPurify.sanitize(html, {
+                USE_PROFILES: { html: true },
+                ADD_ATTR: ['unselectable'],
+                ADD_URI_SAFE_ATTR: ['color'],
+                FORBID_TAGS: ['base', 'iframe', 'object', 'embed'],
+                FORCE_BODY: true,
+                RETURN_DOM_FRAGMENT: true
+            });
         },
 		addHelper: function (helperName, helperFunction) {
 			if (!jQuery.isFunction(helperFunction)) {

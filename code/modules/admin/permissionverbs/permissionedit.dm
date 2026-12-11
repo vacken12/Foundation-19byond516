@@ -18,7 +18,7 @@
 <body onload='selectTextField();updateSearch();'>
 <div id='main'><table id='searchable' cellspacing='0'>
 <tr class='title'>
-<th style='width:125px;text-align:right;'>CKEY <a class='small' href='byond://?src=\ref[src];editrights=add'>\[+\]</a></th>
+<th style='width:125px;text-align:right;'>CKEY <a class='small' href='byond://?src=\ref[src];[HrefToken()];editrights=add'>\[+\]</a></th>
 <th style='width:125px;'>RANK</th><th style='width:100%;'>PERMISSIONS</th>
 </tr>
 "}
@@ -31,9 +31,9 @@
 		if(!rights)	rights = "*none*"
 
 		output += "<tr>"
-		output += "<td style='text-align:right;'>[adm_ckey] <a class='small' href='byond://?src=\ref[src];editrights=remove;ckey=[adm_ckey]'>\[-\]</a></td>"
-		output += "<td><a href='byond://?src=\ref[src];editrights=rank;ckey=[adm_ckey]'>[rank]</a></td>"
-		output += "<td><a class='small' href='byond://?src=\ref[src];editrights=permissions;ckey=[adm_ckey]'>[rights]</a></td>"
+		output += "<td style='text-align:right;'>[adm_ckey] <a class='small' href='byond://?src=\ref[src];[HrefToken()];editrights=remove;ckey=[adm_ckey]'>\[-\]</a></td>"
+		output += "<td><a href='byond://?src=\ref[src];[HrefToken()];editrights=rank;ckey=[adm_ckey]'>[html_encode(rank)]</a></td>"
+		output += "<td><a class='small' href='byond://?src=\ref[src];[HrefToken()];editrights=permissions;ckey=[adm_ckey]'>[rights]</a></td>"
 		output += "</tr>"
 
 	output += {"
@@ -43,6 +43,16 @@
 </html>"}
 
 	show_browser(usr, output,"window=editrights;size=600x500")
+
+/// Dialogs can outlive the sender's permissions or the target's current assignment.
+/datum/admins/proc/can_edit_admin_assignment(client/actor, target_ckey, datum/admins/expected, new_rights = 0)
+	if(!actor || actor.holder != src || owner != actor || !check_rights(R_PERMISSIONS, FALSE, actor))
+		return FALSE
+	if(GLOB.admin_datums[target_ckey] != expected || expected == src)
+		return FALSE
+	if(expected && ((expected.rights & rights) != expected.rights || expected.rights == rights))
+		return FALSE
+	return (new_rights & rights) == new_rights && new_rights != rights
 
 /datum/admins/proc/log_admin_rank_modification(adm_ckey, new_rank)
 	if(config.admin_legacy_system)	return
@@ -69,7 +79,7 @@
 	if(!istext(adm_ckey) || !istext(new_rank))
 		return
 
-	var/datum/db_query/select_query = SSdbcore.NewQuery("SELECT id FROM erro_admin WHERE ckey = '[adm_ckey]'")
+	var/datum/db_query/select_query = SSdbcore.NewQuery("SELECT id FROM erro_admin WHERE ckey = :ckey", list("ckey" = adm_ckey))
 	select_query.Execute()
 
 	var/new_admin = 1
@@ -80,18 +90,18 @@
 
 	qdel(select_query)
 	if(new_admin)
-		var/datum/db_query/insert_query = SSdbcore.NewQuery("INSERT INTO `erro_admin` (`id`, `ckey`, `adminrank`, `adminlevel`, `flags`) VALUES (null, '[adm_ckey]', '[new_rank]', -1, 0)")
+		var/datum/db_query/insert_query = SSdbcore.NewQuery("INSERT INTO erro_admin (id, ckey, adminrank, adminlevel, flags) VALUES (NULL, :ckey, :rank, -1, 0)", list("ckey" = adm_ckey, "rank" = new_rank))
 		insert_query.Execute()
-		var/datum/db_query/log_query = SSdbcore.NewQuery("INSERT INTO `test`.`erro_admin_log` (`id` ,`datetime` ,`adminckey` ,`adminip` ,`log` ) VALUES (NULL , NOW( ) , '[usr.ckey]', '[usr.client.address]', 'Added new admin [adm_ckey] to rank [new_rank]');")
+		var/datum/db_query/log_query = SSdbcore.NewQuery("INSERT INTO test.erro_admin_log (id, datetime, adminckey, adminip, log) VALUES (NULL, NOW(), :actor, :ip, :entry)", list("actor" = usr.ckey, "ip" = usr.client.address, "entry" = "Added new admin [adm_ckey] to rank [new_rank]"))
 		log_query.Execute()
 		to_chat(usr, SPAN_NOTICE("New admin added."))
 		qdel(insert_query)
 		qdel(log_query)
 	else
 		if(!isnull(admin_id) && isnum(admin_id))
-			var/datum/db_query/insert_query = SSdbcore.NewQuery("UPDATE `erro_admin` SET adminrank = '[new_rank]' WHERE id = [admin_id]")
+			var/datum/db_query/insert_query = SSdbcore.NewQuery("UPDATE erro_admin SET adminrank = :rank WHERE id = :id", list("rank" = new_rank, "id" = admin_id))
 			insert_query.Execute()
-			var/datum/db_query/log_query = SSdbcore.NewQuery("INSERT INTO `test`.`erro_admin_log` (`id` ,`datetime` ,`adminckey` ,`adminip` ,`log` ) VALUES (NULL , NOW( ) , '[usr.ckey]', '[usr.client.address]', 'Edited the rank of [adm_ckey] to [new_rank]');")
+			var/datum/db_query/log_query = SSdbcore.NewQuery("INSERT INTO test.erro_admin_log (id, datetime, adminckey, adminip, log) VALUES (NULL, NOW(), :actor, :ip, :entry)", list("actor" = usr.ckey, "ip" = usr.client.address, "entry" = "Edited the rank of [adm_ckey] to [new_rank]"))
 			log_query.Execute()
 			to_chat(usr, SPAN_NOTICE("Admin rank changed."))
 			qdel(insert_query)

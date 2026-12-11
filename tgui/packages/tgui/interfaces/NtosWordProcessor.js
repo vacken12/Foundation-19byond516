@@ -2,6 +2,7 @@
 import { useBackend } from '../backend';
 import { Box, Button, Section, Table } from '../components';
 import { NtosWindow } from '../layouts';
+import { sanitizeText } from '../sanitize';
 
 export const NtosWordProcessor = (props, context) => {
   const { act, data } = useBackend(context);
@@ -95,7 +96,7 @@ export const NtosWordProcessor = (props, context) => {
                * It should be safe enough to support pencode in this way.
                */}
               <Section mt={1}>
-                <div dangerouslySetInnerHTML={{ __html: filedata }} />
+                <div dangerouslySetInnerHTML={{ __html: sanitizeText(filedata, true) }} />
               </Section>
             </Section>
           )}

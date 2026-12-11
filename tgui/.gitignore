@@ -8,6 +8,7 @@ package-lock.json
 /.yarn/*
 !/.yarn/releases
 !/.yarn/plugins
+!/.yarn/patches
 !/.yarn/sdks
 !/.yarn/versions
 !/.yarn/lock.yml

@@ -90,7 +90,7 @@
 
 /obj/item/paper/admin/proc/update_display()
 	update_template()
-	show_browser(usr, "<HTML><HEAD><meta http-equiv='X-UA-Compatible' content='IE=edge' charset='UTF-8'/><TITLE>[name]</TITLE></HEAD><BODY>[header][info_links][body_append_text ? body_append_text : ""][stamps][footer][interactions]</BODY></HTML>", "window=[name];can_close=0")
+	show_static_document(usr, "[header][info_links][body_append_text ? body_append_text : ""][stamps][footer][interactions]", "window=adminpaper_\ref[src];can_close=0")
 
 /// Prompts for custom template header/footer text.
 /obj/item/paper/admin/proc/promptTemplateCustom(text, mob/user = usr)
@@ -102,7 +102,7 @@
 			footer_custom_text = output
 
 /obj/item/paper/admin/Topic(href, href_list)
-	if(!check_rights(R_ADMIN|R_MOD))
+	if(!admindatum || usr?.client != admindatum.owner || !check_rights(R_ADMIN|R_MOD))
 		return
 
 	if(href_list["write"])
@@ -139,14 +139,16 @@
 	if(href_list["confirm"])
 		switch(tgui_alert(usr, "Are you sure you want to send the fax as is?", "Confirm Sending", list("Yes", "No")))
 			if("Yes")
+				if(usr?.client != admindatum?.owner || !check_rights(R_ADMIN|R_MOD))
+					return
 				info = header + info + (body_append_text ? body_append_text : "") + footer
 				updateinfolinks()
-				close_browser(usr, "window=[name]")
+				close_browser(usr, "window=adminpaper_\ref[src]")
 				admindatum.faxCallback(src)
 		return
 
 	if(href_list["cancel"])
-		close_browser(usr, "window=[name]")
+		close_browser(usr, "window=adminpaper_\ref[src]")
 		qdel(src)
 		return
 

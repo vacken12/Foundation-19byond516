@@ -240,8 +240,8 @@ const ObservableSection = (props: any, context: any) => {
   const [searchQuery] = useLocalState<string>(context, "searchQuery", "");
 
   const filteredSection: Observable[] = flow([
-    filter((observable) => isJobOrNameMatch(observable, searchQuery)),
-    sortBy((observable) =>
+    filter<Observable>((observable) => isJobOrNameMatch(observable, searchQuery)),
+    sortBy<Observable>((observable) =>
       getDisplayName(observable.full_name, observable.name)
         .replace(/^"/, "")
         .toLowerCase()
@@ -362,7 +362,7 @@ const getAntagCategories = (antagonists: Antagonist[]) => {
     categories[antag_group].push(player);
   });
 
-  return sortBy(([key]) => key)(Object.entries(categories));
+  return sortBy<AntagGroup>(([key]) => key)(Object.entries(categories));
 };
 
 /** Returns a disguised name in case the person is wearing someone else's ID */
@@ -389,9 +389,9 @@ const getMostRelevant = (
 ): Observable => {
   return flow([
     // Filters out anything that doesn't match search
-    filter((observable) => isJobOrNameMatch(observable, searchQuery)),
+    filter<Observable>((observable) => isJobOrNameMatch(observable, searchQuery)),
     // Sorts descending by orbiters
-    sortBy((observable) => -(observable.orbiters || 0)),
+    sortBy<Observable>((observable) => -(observable.orbiters || 0)),
     // Makes a single Observables list for an easy search
   ])(observables.flat())[0];
 };

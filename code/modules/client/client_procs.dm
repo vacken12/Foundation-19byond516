@@ -75,7 +75,7 @@
 		mentorpm(href_list["mentorreply"])
 
 	if(href_list["irc_msg"])
-		if(!holder && received_irc_pm < world.time - 6000) //Worse they can do is spam IRC for 10 minutes
+		if(!holder && (received_irc_pm < world.time - 6000 || href_list["irc_msg"] != irc_admin))
 			to_chat(usr, SPAN_WARNING("You are no longer able to use this, it's been more then 10 minutes since an admin on IRC has responded to you"))
 			return
 		if(mute_irc)
@@ -87,13 +87,17 @@
 	if(href_list["close_ticket"])
 		var/datum/ticket/ticket = locate(href_list["close_ticket"])
 
-		if(isnull(ticket))
+		if(!ticket || !ticket.owner || (ticket.owner.ckey != ckey && !check_rights(R_ADMIN|R_MOD, FALSE, src)))
 			return
 
-		ticket.close(client_repository.get_lite_client(usr.client))
+		ticket.close(client_repository.get_lite_client(src))
+		return
 
 	if (GLOB.href_logfile)
-		to_file(GLOB.href_logfile, "<small>[time2text(world.timeofday,"hh:mm")] [src] (usr:[usr])</small> || [hsrc ? "[hsrc] " : ""][href]<br>")
+		var/list/parameter_names = list()
+		for(var/parameter in href_list)
+			parameter_names += parameter
+		to_file(GLOB.href_logfile, "<small>[time2text(world.timeofday,"hh:mm")] [html_encode("[src]")] (usr:[html_encode("[usr]")])</small> || [html_encode(parameter_names.Join(", "))]<br>")
 
 	switch(href_list["_src_"])
 		if("holder")
@@ -107,14 +111,18 @@
 
 	switch(href_list["action"])
 		if("openLink")
-			send_link(src, href_list["link"])
+			if(is_external_http_url(href_list["link"]))
+				send_link(src, href_list["link"])
+			return
 
 	if(codex_topic(href, href_list))
 		return
 
-	if(href_list["SDQL_select"])
+	#ifdef FOUNDATION_OFFLINE_SDQL
+	if(href_list["SDQL_select"] && check_rights(R_HOST, FALSE, src) && check_rights(R_DEBUG, FALSE, src))
 		debug_variables(locate(href_list["SDQL_select"]))
 		return
+	#endif
 
 	//byond bug ID:2694120
 	if(href_list["reset_macros"])

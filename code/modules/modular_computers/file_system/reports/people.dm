@@ -27,7 +27,7 @@
 	var/datum/computer_file/data/email_account/server = ntnet_global.does_email_exist(EMAIL_DOCUMENTS)
 	var/datum/computer_file/data/email_message/message = new()
 	message.title = subject
-	message.stored_data = body
+	message.stored_data = sanitize(body, null, FALSE, FALSE, FALSE)
 	message.source = server.login
 	message.attachment = attach_report
 	server.send_mail(recipient, message)

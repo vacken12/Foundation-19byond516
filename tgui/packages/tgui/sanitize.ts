@@ -50,6 +50,13 @@ const advTag = ['img'];
 
 const defAttr = ['class', 'style'];
 
+// DOMPurify returns the input unchanged on unsupported browsers.
+const escapeHtml = (input: string) => {
+  const text = document.createElement('span');
+  text.textContent = input;
+  return text.innerHTML;
+};
+
 /**
  * Feed it a string and it should spit out a sanitized version.
  *
@@ -74,8 +81,12 @@ export const sanitizeText = (
   if (advHtml) {
     tags = tags.concat(advTags);
   }
+  if (!DOMPurify.isSupported) {
+    return escapeHtml(input);
+  }
   return DOMPurify.sanitize(input, {
     ALLOWED_TAGS: tags,
     FORBID_ATTR: forbidAttr,
+    ALLOW_DATA_ATTR: false,
   });
 };

@@ -17,10 +17,13 @@
  * return UI_state The state of the UI.
  */
 /datum/proc/tgui_status(mob/user, datum/tgui_state/state)
-	var/src_object = tgui_host(user)
+	var/datum/src_object = tgui_host(user)
 	. = UI_CLOSE
-	if(!state)
+	if(!state || !user?.client || QDELETED(src_object))
 		return
+
+	if(state == GLOB.admin_tgui_state)
+		return state.can_use_tgui_topic(src_object, user)
 
 	if(isobserver(user))
 		// If they turn on ghost AI control, admins can always interact.
@@ -28,7 +31,7 @@
 			. = max(., UI_INTERACTIVE)
 
 		// Regular ghosts can always at least view if in range.
-		if(user.client)
+		if(istype(src_object, /atom))
 			var/clientviewlist = getviewsize(user.client.view)
 			if(get_dist(src_object, user) < max(clientviewlist[1], clientviewlist[2]))
 				. = max(., UI_UPDATE)

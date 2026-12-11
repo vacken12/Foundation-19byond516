@@ -71,6 +71,12 @@
 
 	var/datum/client_lite/receiver_lite = client_repository.get_lite_client(C)
 	var/datum/client_lite/sender_lite = client_repository.get_lite_client(src)
+	var/is_staff = check_rights(R_ADMIN|R_MOD, FALSE, src)
+	var/recipient_is_staff = check_rights(R_ADMIN|R_MOD, FALSE, C)
+	if(!is_staff && !recipient_is_staff)
+		return
+	if(ticket && (ticket.status == TICKET_CLOSED || (ticket.owner.ckey != (is_staff ? C.ckey : src.ckey) && !(is_staff && recipient_is_staff && ticket.owner.ckey == src.ckey))))
+		return
 
 	// searches for an open ticket, in case an outdated link was clicked
 	// I'm paranoid about the problems that could be caused by accidentally finding the wrong ticket, which is why this is strict
@@ -145,14 +151,21 @@
 			to_chat(X, SPAN_CLASS("pm","<span class='other'>" + create_text_tag("pm_other", "PM:", X) + " <span class='name'>[key_name(src, X, 0, ticket)]</span> to <span class='name'>[key_name(C, X, 0, ticket)]</span> (<a href='byond://?_src_=holder;take_ticket=\ref[ticket]'>[(ticket.status == TICKET_OPEN) ? "TAKE" : "JOIN"]</a>) (<a href='byond://?src=\ref[usr];close_ticket=\ref[ticket]'>CLOSE</a>) (<a href='byond://?_src_=holder;autoresponse=\ref[C.mob]'>AutoResponse</a>): <span class='message linkify'>[msg]</span></span>"))
 
 /client/proc/cmd_admin_irc_pm(sender)
+	if(!istext(sender) || !length(sender) || length(sender) > 80)
+		return
+	if(!holder && (received_irc_pm < world.time - 6000 || sender != irc_admin || mute_irc))
+		return
 	if(prefs.muted & MUTE_ADMINHELP)
 		to_chat(src, SPAN_WARNING("Error: Private-Message: You are unable to use PM-s (muted)."))
 		return
 
 	var/msg = input(src,"Message:", "Reply private message to [sender] on IRC / 400 character limit") as text|null
 
-	if(!msg)
+	if(!msg || (!holder && (received_irc_pm < world.time - 6000 || sender != irc_admin || mute_irc)))
 		return
+
+	var/display_sender = html_encode(sender)
+	var/display_msg = html_encode(msg)
 
 	// Handled on Bot32's end, unsure about other bots
 //	if(length(msg) > 400) // TODO: if message length is over 400, divide it up into separate messages, the message length restriction is based on IRC limitations.  Probably easier to do this on the bots ends.
@@ -161,12 +174,12 @@
 //		return
 
 	log_admin("PM: [key_name(src)]->IRC-[sender]: [msg]")
-	adminmsg2adminirc(src, sender, html_decode(msg))
-	admin_pm_repository.store_pm(src, "IRC-[sender]", msg)
+	adminmsg2adminirc(src, sender, msg)
+	admin_pm_repository.store_pm(src, "IRC-[sender]", display_msg)
 
-	to_chat(src, SPAN_CLASS("pm","<span class='out'>" + create_text_tag("pm_out_alt", "PM", src) + " to <span class='name'>[sender]</span>: <span class='message linkify'>[msg]</span></span>"))
+	to_chat(src, SPAN_CLASS("pm","<span class='out'>" + create_text_tag("pm_out_alt", "PM", src) + " to <span class='name'>[display_sender]</span>: <span class='message linkify'>[display_msg]</span></span>"))
 	for(var/client/X in GLOB.admins)
 		if(X == src)
 			continue
 		if(check_rights(R_ADMIN|R_MOD, FALSE, X))
-			to_chat(X, SPAN_CLASS("pm","<span class='other'>" + create_text_tag("pm_other", "PM:", X) + " <span class='name'>[key_name(src, X, 0)]</span> to <span class='name'>[sender]</span>: <span class='message linkify'>[msg]</span></span>"))
+			to_chat(X, SPAN_CLASS("pm","<span class='other'>" + create_text_tag("pm_other", "PM:", X) + " <span class='name'>[key_name(src, X, 0)]</span> to <span class='name'>[display_sender]</span>: <span class='message linkify'>[display_msg]</span></span>"))

@@ -163,7 +163,7 @@
 			to_chat(user, SPAN_NOTICE("The pages of [title] have been cut out!"))
 			return
 	if(src.dat)
-		show_browser(user, dat, "window=book;size=1000x550")
+		show_static_document(user, dat, "window=book;size=1000x550")
 		user.visible_message("[user] opens a book titled \"[src.title]\" and begins reading intently.")
 		onclose(user, "book")
 	else
@@ -199,7 +199,7 @@
 					src.SetName(newtitle)
 					src.title = newtitle
 			if("Contents")
-				var/content = sanitize(input("Write your book's contents (HTML NOT allowed):") as message|null, MAX_BOOK_MESSAGE_LEN)
+				var/content = sanitize(input("Write your book's contents (HTML NOT allowed):") as message|null, MAX_BOOK_MESSAGE_LEN, encode = TRUE)
 				if(!content)
 					to_chat(usr, "The content is invalid.")
 					return
@@ -228,7 +228,7 @@
 	if(user.zone_sel.selecting == BP_EYES)
 		user.visible_message(SPAN_NOTICE("You open up the book and show it to [M]. "), \
 			SPAN_NOTICE(" [user] opens up a book and shows it to [M]. "))
-		show_browser(M, "<i>Author: [author].</i><br><br>" + "[dat]", "window=book;size=1000x550")
+		show_static_document(M, "<i>Author: [html_encode(author)].</i><br><br>[dat]", "window=book;size=1000x550")
 		user.setClickCooldown(CLICK_CD_QUICK) //to prevent spam
 
 /*

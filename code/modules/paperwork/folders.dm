@@ -55,7 +55,7 @@
 	for(var/obj/item/paper_bundle/Pb in src)
 		dat += "<A href='byond://?src=\ref[src];remove=\ref[Pb]'>Remove</A> <A href='byond://?src=\ref[src];rename=\ref[Pb]'>Rename</A> - <A href='byond://?src=\ref[src];browse=\ref[Pb]'>[Pb.name]</A><BR>"
 	dat += "</body>"
-	show_browser(user, dat, "window=folder")
+	show_static_document(user, dat, "window=folder")
 	onclose(user, "folder")
 	add_fingerprint(usr)
 	return
@@ -76,11 +76,10 @@
 			var/obj/item/paper/P = locate(href_list["read"])
 			if(P && (P.loc == src) && istype(P))
 				if(!(istype(usr, /mob/living/carbon/human) || isghost(usr) || istype(usr, /mob/living/silicon)))
-					show_browser(usr, "<HTML><meta charset='utf-8'><HEAD><TITLE>[P.name]</TITLE></HEAD><BODY>[stars(P.show_info(usr))][P.stamps]</BODY></HTML>", "window=[P.name]")
-					onclose(usr, "[P.name]")
+					show_static_document(usr, "[stars(P.show_info(usr))][P.stamps]", "window=paper_\ref[P]")
 				else
-					show_browser(usr, "<HTML><meta charset='utf-8'><HEAD><TITLE>[P.name]</TITLE></HEAD><BODY>[P.show_info(usr)][P.stamps]</BODY></HTML>", "window=[P.name]")
-					onclose(usr, "[P.name]")
+					show_static_document(usr, "[P.show_info(usr)][P.stamps]", "window=paper_\ref[P]")
+				onclose(usr, "paper_\ref[P]")
 		else if(href_list["look"])
 			var/obj/item/photo/P = locate(href_list["look"])
 			if(P && (P.loc == src) && istype(P))

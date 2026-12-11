@@ -1,11 +1,14 @@
 //// VERBS
 
+/client/proc/can_call_admin_proc()
+	return usr?.client == src && check_rights(R_HOST, FALSE, src) && check_rights(R_DEBUG, FALSE, src)
+
 // standard callproc, select target
 /client/proc/callproc()
 	set category = "Debug"
 	set name = "Advanced ProcCall"
 
-	if(!check_rights(R_DEBUG))
+	if(!can_call_admin_proc())
 		return
 	if(config.debugparanoid && !check_rights(R_ADMIN))
 		return
@@ -42,7 +45,7 @@
 	set category = "Debug"
 	set name = "Advanced ProcCall Target"
 
-	if(!check_rights(R_DEBUG))
+	if(!can_call_admin_proc())
 		return
 	if(config.debugparanoid && !check_rights(R_ADMIN))
 		return
@@ -54,15 +57,13 @@
 
 /client/proc/callproc_targetpicked(hastarget, datum/target)
 	// this needs checking again here because VV's 'Call Proc' option directly calls this proc with the target datum
-	if(!check_rights(R_DEBUG))
+	if(!can_call_admin_proc())
 		return
 	if(config.debugparanoid && !check_rights(R_ADMIN))
 		return
 
-	if(!holder.callproc)
-		holder.callproc = new(src)
-	else if(!holder.callproc.C)
-		holder.callproc.C = src
+	verbs -= /client/proc/cancel_callproc_select
+	holder.callproc = new(src)
 	holder.callproc.callproc(hastarget, target)
 
 #define CANCEL -1
@@ -245,22 +246,28 @@
 		holder.callproc.do_args()
 
 /datum/callproc/proc/finalise()
+	if(!C?.can_call_admin_proc() || C.holder.callproc != src)
+		return
+	var/confirmation = input(C, "This operation runs a server procedure. Type Yes to continue.", "Advanced ProcCall") as null|text
+	if(confirmation != "Yes" || !C?.can_call_admin_proc() || C.holder.callproc != src || !procname)
+		return
+
 	var/returnval
 
 	if(hastarget)
 		if(!target)
 			to_chat(usr, "Your callproc target no longer exists.")
 			return
-		log_and_message_staff("[key_name(C)] called \the [target]'s [procname]() with [arguments.len ? "the arguments [list2params(arguments)]" : "no arguments"].", location = get_turf(target))
+		log_admin("[key_name(C)] called \the [target]'s [procname]() with [length(arguments)] arguments.")
 		if(arguments.len)
 			returnval = call(target, procname)(arglist(arguments))
 		else
 			returnval = call(target, procname)()
 	else
-		log_and_message_staff("[key_name(C)] called [procname]() with [arguments.len ? "the arguments [list2params(arguments)]" : "no arguments"].", location = get_turf(target))
+		log_admin("[key_name(C)] called [procname]() with [length(arguments)] arguments.")
 		returnval = call(text2path("/proc/[procname]"))(arglist(arguments))
 
-	to_chat(usr, "<span class='info'>[procname]() returned: [json_encode(returnval)]</span>")
+	to_chat(C, "<span class='info'>[html_encode(procname)]() returned: [html_encode(json_encode(returnval))]</span>")
 	SSstatistics.add_field_details("admin_verb","APC") //If you are copy-pasting this, ensure the 2nd parameter is unique to the new proc!
 
 #undef CANCEL

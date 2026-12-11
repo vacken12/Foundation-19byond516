@@ -55,6 +55,38 @@
 
 	return input
 
+/proc/static_document_html(content)
+	return "<!DOCTYPE html><html><head><meta charset='UTF-8'>[STATIC_DOCUMENT_POLICY]</head><body>[content]</body></html>"
+
+/// Keep the pencode markup emitted by this build when loading saved papers.
+/proc/sanitize_stored_document(html)
+	if(!istext(html) || !length(html))
+		return ""
+	var/static/regex/token = regex(@"<[^<>]*>|<")
+	var/static/regex/format_tag = regex(@"^<(?:/?(?:b|i|u|s|strong|em|small|big|center|p|ul|ol|li|h[1-6]|table|tbody|thead|tr|td|th|span|pre|blockquote|div)|(?:br|hr)\s*/?|/font)>$", "i")
+	var/static/regex/class_tag = regex(@"^<(?:span|div) class=\x22[a-z0-9_ -]+\x22>$", "i")
+	var/static/regex/font_tag = regex(@"^<font (?:face=\x22[a-z0-9 ,_-]+\x22(?: color=(?:#[0-9a-f]{3,8}|[a-z]+))?|size\s*=\s*\x22[1-7]\x22|color=\x22(?:#[0-9a-f]{3,8}|[a-z]+)\x22)>$", "i")
+	var/static/regex/printed_table = regex(@"^<table border=1 cellspacing=0 cellpadding=3 style='border: 1px solid black;'>$", "i")
+	var/static/regex/local_logo = regex(@"^<img src\s*=\s*[a-z0-9_]+\.png>$", "i")
+	var/list/parts = list()
+	var/position = 1
+	while(token.Find(html, position))
+		parts += copytext(html, position, token.index)
+		var/tag = token.match
+		position = token.index + length(tag)
+		if(format_tag.Find(tag) || class_tag.Find(tag) || font_tag.Find(tag) || printed_table.Find(tag) || local_logo.Find(tag))
+			parts += tag
+		else
+			parts += html_encode(tag)
+	parts += copytext(html, position)
+	return parts.Join("")
+
+/proc/is_external_http_url(url)
+	if(!istext(url) || length(url) > 4096)
+		return FALSE
+	var/static/regex/http_url = regex(@"^https?://[^/\s?#\\]+(?:[/?#][^\s\\]*)?$", "i")
+	return http_url.Find(url) == 1
+
 //Run sanitize(), but remove <, >, " first to prevent displaying them as &gt; &lt; &34; in some places, after html_encode().
 //Best used for sanitize object names, window titles.
 //If you have a problem with sanitize() in chat, when quotes and >, < are displayed as html entites -
